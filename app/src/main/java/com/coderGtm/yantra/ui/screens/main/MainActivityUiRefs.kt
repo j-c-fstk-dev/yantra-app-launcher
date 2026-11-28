@@ -84,6 +84,7 @@ data class LuaInputSession(
 class MainActivityUiRefs(
     val context: Context,
 ) {
+    var wallpaperDim by mutableStateOf(0)
     var backgroundBitmap by mutableStateOf<Bitmap?>(null)
     var backgroundColorInt by mutableIntStateOf(Color.TRANSPARENT)
 

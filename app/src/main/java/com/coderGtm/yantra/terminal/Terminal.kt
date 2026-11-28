@@ -297,16 +297,17 @@ class Terminal(
         else {
             DEFAULT_TERMINAL_FONT_NAME
         }
-        if (fontName.endsWith(".ttf")) {
-            val fontFile = File(activity.filesDir, fontName)
-            if (fontFile.exists()) {
-                typeface = Typeface.createFromFile(fontFile)
-                if (!preferenceObject.getBoolean("useModernPromptDesign", false)) {
-                    username.setTypeface(typeface, Typeface.BOLD)
-                }
-                binding.cmdInput.typeface = typeface
-                finishInitialization()
+        if (fontName.endsWith(".ttf") || fontName == DEFAULT_TERMINAL_FONT_NAME) {
+            val file = File(activity.filesDir, fontName)
+            typeface = if (fontName.endsWith(".ttf") && file.isFile) {
+                runCatching { Typeface.createFromFile(file) }.getOrNull()
+            } else null
+            typeface = typeface ?: Typeface.createFromAsset(activity.assets, "fonts/source_code_pro.ttf")
+            if (!preferenceObject.getBoolean("useModernPromptDesign", false)) {
+                username.setTypeface(typeface, Typeface.BOLD)
             }
+            binding.cmdInput.typeface = typeface
+            finishInitialization()
             return
         }
         val request = FontRequest(

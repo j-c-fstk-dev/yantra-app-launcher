@@ -61,7 +61,7 @@ fun getUserName(preferenceObject: SharedPreferences): String {
     return preferenceObject.getString("username","root") ?: "root"
 }
 
-private fun getCustomAppBackgroundFile(activity: Activity): File {
+internal fun getCustomAppBackgroundFile(activity: Activity): File {
     return File(activity.filesDir, CUSTOM_APP_BACKGROUND_FILE_NAME)
 }
 
@@ -71,9 +71,15 @@ fun setWallpaperFromUri(uri: Uri?, activity: Activity, preferenceObject: SharedP
     }
 
     val bitmap = try {
-        activity.contentResolver.openInputStream(uri)?.use { inputStream ->
-            BitmapFactory.decodeStream(inputStream)
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        activity.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+        val metrics = activity.resources.displayMetrics
+        val longest = maxOf(metrics.widthPixels, metrics.heightPixels, 1)
+        val options = BitmapFactory.Options()
+        while (maxOf(bounds.outWidth, bounds.outHeight) / options.inSampleSize.coerceAtLeast(1) > 2L * longest) {
+            options.inSampleSize = options.inSampleSize.coerceAtLeast(1) * 2
         }
+        activity.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
     } catch (_: IOException) {
         null
     }
@@ -87,13 +93,21 @@ fun setWallpaperFromUri(uri: Uri?, activity: Activity, preferenceObject: SharedP
 
 fun setLauncherBackgroundBitmap(activity: Activity, bitmap: Bitmap, preferenceObject: SharedPreferences): Boolean {
     return try {
-        FileOutputStream(getCustomAppBackgroundFile(activity)).use { outputStream ->
+        val file = android.util.AtomicFile(getCustomAppBackgroundFile(activity))
+        val outputStream = file.startWrite()
+        try {
             if (!bitmap.compress(Bitmap.CompressFormat.PNG, 100, outputStream)) {
-                return false
+                throw IOException("PNG encoding failed")
             }
-            outputStream.flush()
+            file.finishWrite(outputStream)
+        } catch (error: Exception) {
+            file.failWrite(outputStream)
+            throw error
         }
-        preferenceObject.edit { putBoolean("defaultWallpaper", false) }
+        preferenceObject.edit {
+            putBoolean("defaultWallpaper", false)
+            putBoolean("useSystemWallpaper", false)
+        }
         true
     } catch (_: IOException) {
         false
@@ -114,6 +128,7 @@ fun applyLauncherBackground(activity: Activity, binding: MainActivityUiRefs, pre
         null
     }
 
+    binding.wallpaperDim = if (useSystemWallpaper || backgroundBitmap != null) preferenceObject.getInt("wallpaperDim", 0).coerceIn(0, 100) else 0
     binding.backgroundBitmap = backgroundBitmap
     binding.backgroundColorInt = if (useSystemWallpaper) Color.TRANSPARENT else fallbackColor
     activity.window.setBackgroundDrawable(if (useSystemWallpaper) Color.TRANSPARENT.toDrawable() else fallbackColor.toDrawable())

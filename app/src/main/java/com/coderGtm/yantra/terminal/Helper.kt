@@ -63,6 +63,7 @@ fun getAvailableCommands(activity: Activity): Map<String,  Class<out BaseCommand
             "launch" to com.coderGtm.yantra.commands.launch.Command::class.java,
             "help" to com.coderGtm.yantra.commands.help.Command::class.java,
             "community" to com.coderGtm.yantra.commands.community.Command::class.java,
+            "look" to com.coderGtm.yantra.commands.look.Command::class.java,
             "theme" to com.coderGtm.yantra.commands.theme.Command::class.java,
             "call" to com.coderGtm.yantra.commands.call.Command::class.java,
             "bluetooth" to com.coderGtm.yantra.commands.bluetooth.Command::class.java,

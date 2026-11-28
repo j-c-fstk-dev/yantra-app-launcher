@@ -46,6 +46,7 @@ import com.coderGtm.yantra.misc.openTermuxCmdPathSelector
 import com.coderGtm.yantra.misc.openTermuxCmdSessionActionSelector
 import com.coderGtm.yantra.misc.openTermuxCmdWorkingDirSelector
 import com.coderGtm.yantra.misc.openUsernamePrefixSetter
+import com.coderGtm.yantra.activities.helpers.importFontFromFile
 import com.coderGtm.yantra.activities.helpers.openFontSelector
 import com.coderGtm.yantra.activities.helpers.openLanguagePicker
 import com.coderGtm.yantra.activities.helpers.openSoundEffectsList
@@ -127,6 +128,16 @@ class SettingsActivity : AppCompatActivity() {
         }
     }
 
+    internal var photoRevision by mutableStateOf(0)
+    private val pickAppearancePhoto = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) {
+            if (com.coderGtm.yantra.setWallpaperFromUri(uri, this, preferenceObject)) {
+                photoRevision++
+                changedSettingsCallback(this)
+            } else toast(this, getString(R.string.incorrect_file))
+        }
+    }
+
     private val prefFile = "yantraSP"
     internal val preferenceObject: SharedPreferences
         get() = applicationContext.getSharedPreferences(prefFile, 0)
@@ -135,23 +146,28 @@ class SettingsActivity : AppCompatActivity() {
 
     // ── Activity-result launchers ────────────────────────────────────────────
     internal val selectFontLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        if (result.resultCode == RESULT_OK && result.data != null) {
-            val name = getFullName(result.data!!.data!!, this)
-            if (name != null && name.endsWith(".ttf")) {
-                copyFileToInternalStorage(this, result.data!!.data!!)
-                if (File(filesDir, name).exists()) {
-                    preferenceEditObject.putString("font", name).apply()
-                    fontName = name.replace(".ttf", "")
-                    Toast.makeText(this, getString(R.string.terminal_font_updated_to, name), Toast.LENGTH_SHORT).show()
-                    changedSettingsCallback(this)
-                    return@registerForActivityResult
-                }
-            } else {
-                Toast.makeText(this, getString(R.string.incorrect_file), Toast.LENGTH_SHORT).show()
-                return@registerForActivityResult
-            }
+        val uri = result.data?.data ?: return@registerForActivityResult
+        if (result.resultCode != RESULT_OK) return@registerForActivityResult
+        val name = getFullName(uri, this)?.let { File(it).name }
+        if (name == null || !name.endsWith(".ttf", ignoreCase = true)) {
+            toast(this, getString(R.string.incorrect_file))
+            return@registerForActivityResult
         }
-        Toast.makeText(this, getString(R.string.an_error_occurred_please_try_again), Toast.LENGTH_SHORT).show()
+        val safeName = name.dropLast(4) + ".ttf"
+        val temp = File.createTempFile("font-", ".tmp", filesDir)
+        try {
+            val input = contentResolver.openInputStream(uri) ?: error("Unavailable font")
+            input.use { source -> temp.outputStream().use { source.copyTo(it) } }
+            android.graphics.Typeface.createFromFile(temp)
+            check(temp.renameTo(File(filesDir, safeName)))
+            preferenceEditObject.putString("font", safeName).apply()
+            fontName = safeName
+            changedSettingsCallback(this)
+        } catch (_: Exception) {
+            toast(this, getString(R.string.incorrect_file))
+        } finally {
+            temp.delete()
+        }
     }
 
     internal val selectSfxLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -201,18 +217,31 @@ class SettingsActivity : AppCompatActivity() {
         usernamePrefix                   = getUserNamePrefix(preferenceObject)
         localeDisplayName                = supportedLocales.filterValues { it == AppCompatDelegate.getApplicationLocales().toLanguageTags() }.keys.firstOrNull() ?: "English"
 
+        if (savedInstanceState == null && intent.getStringExtra("look") == "font-import") {
+            importFontFromFile()
+        }
         setContent {
             YantraSettingsTheme {
-                SettingsContent()
+                var showing by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(intent.hasExtra("look")) }
+                androidx.activity.compose.BackHandler(showing && !intent.hasExtra("look")) {
+                    showing = false
+                    useSystemWallpaper = preferenceObject.getBoolean("useSystemWallpaper", false)
+                    fontSizeText = preferenceObject.getInt("fontSize", 16).toString()
+                    fontName = preferenceObject.getString("font", DEFAULT_TERMINAL_FONT_NAME) ?: DEFAULT_TERMINAL_FONT_NAME
+                }
+                if (showing) SettingsScreen(Modifier.systemBarsPadding().imePadding()) {
+                    AppearancePanel { pickAppearancePhoto.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+                } else SettingsContent { showing = true }
             }
         }
     }
 
     // ── Compose UI ───────────────────────────────────────────────────────────
     @Composable
-    private fun SettingsContent() {
+    private fun SettingsContent(openAppearance: () -> Unit) {
         SettingsScreen(modifier = Modifier.systemBarsPadding().imePadding()) {
 
+            if (isProUser) com.coderGtm.yantra.ui.components.settingsItem.ButtonSetting("Aparência", openAppearance)
             PromptGroup(
                 usernamePrefix                  = usernamePrefix,
                 onOpenUsernamePrefix            = { openUsernamePrefixSetter(this@SettingsActivity, preferenceObject, preferenceEditObject) { usernamePrefix = it } },

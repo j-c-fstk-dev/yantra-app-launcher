@@ -1,0 +1,57 @@
+name: APK pessoal do Yantra
+on:
+  push:
+    branches: [personal-appearance]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+      - run: sdkmanager 'platforms;android-37.0'
+      - name: Configurar build pessoal
+        run: |
+          cat > local.properties <<'PROPERTIES'
+          weatherAPIkey="unused"
+          backupPassword="personal-debug"
+          crashReportEndpoint="https://localhost.invalid/report"
+          crashApiKey="unused"
+          PROPERTIES
+      - run: ./gradlew :app:assembleProDebug --stacktrace
+      - run: cp app/build/outputs/apk/pro/debug/*.apk Yantra-Pessoal.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Yantra-Pessoal
+          path: Yantra-Pessoal.apk
+
+  release:
+    needs: apk
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Yantra-Pessoal
+      - name: Publicar APK de teste
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          tag="pessoal-${SHA:0:8}"
+          if ! gh release view "$tag" --repo "$REPO" >/dev/null 2>&1; then
+            gh release create "$tag" Yantra-Pessoal.apk --repo "$REPO" --target "$SHA" --prerelease \
+              --title "Yantra pessoal · ${SHA:0:8}" \
+              --notes 'APK proDebug para Android 7 ou superior. Digite look help para consultar os comandos. O CI usa assinatura temporária de teste. Para atualizações sobre a instalação anterior, compile usando a mesma chave local.'
+          fi

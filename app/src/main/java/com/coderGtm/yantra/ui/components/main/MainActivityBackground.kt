@@ -26,5 +26,8 @@ internal fun MainActivityBackground(uiRefs: MainActivityUiRefs) {
                 modifier = Modifier.fillMaxSize(),
             )
         }
+        if (uiRefs.wallpaperDim > 0) {
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = uiRefs.wallpaperDim / 100f)))
+        }
     }
 }
