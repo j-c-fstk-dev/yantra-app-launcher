@@ -62,7 +62,7 @@ internal fun SettingsActivity.AppearancePanel(onPhoto: () -> Unit) {
             }
             fields.addView(row)
         }
-        MaterialAlertDialogBuilder(this).setTitle(title).setView(fields)
+        MaterialAlertDialogBuilder(this@AppearancePanel).setTitle(title).setView(fields)
             .setPositiveButton("Aplicar") { _, _ -> change(key, input.text.toString().trim()) }
             .setNegativeButton("Cancelar", null).show()
     }
@@ -96,13 +96,13 @@ internal fun SettingsActivity.AppearancePanel(onPhoto: () -> Unit) {
         }
         val mode = if (system) "Android" else if (photo) "Foto" else "Cor sólida"
         ButtonSetting("Fundo · $mode", {
-            MaterialAlertDialogBuilder(this).setTitle("Fundo")
+            MaterialAlertDialogBuilder(this@AppearancePanel).setTitle("Fundo")
                 .setItems(arrayOf("Cor sólida", "Escolher foto", "Papel de parede do Android")) { _, index ->
                     when (index) { 0 -> change("mode", "solid"); 1 -> onPhoto(); 2 -> change("mode", "system") }
                 }.show()
         })
         ButtonSetting("Escurecimento · $dim%", { editValue("dim", "Escurecimento (0–100%)", dim.toString()) })
-        val colors = palette(this, prefs)
+        val colors = palette(this@AppearancePanel, prefs)
         for (tone in listOf(Tone.BACKGROUND, Tone.TEXT)) {
             ButtonSetting(tone.label + " · " + colors[tone.ordinal], {
                 editValue(tone.key, tone.label + " (hex)", colors[tone.ordinal])
@@ -119,7 +119,7 @@ internal fun SettingsActivity.AppearancePanel(onPhoto: () -> Unit) {
         }
         ButtonSetting("Fonte · $name", {
             val names = listOf(DEFAULT_TERMINAL_FONT_NAME) + getAllFonts().sorted()
-            MaterialAlertDialogBuilder(this).setTitle("Fonte do terminal")
+            MaterialAlertDialogBuilder(this@AppearancePanel).setTitle("Fonte do terminal")
                 .setItems(names.toTypedArray()) { _, index -> change("font", names[index]) }
                 .setPositiveButton("Importar TTF") { _, _ -> importFontFromFile() }.show()
         })
